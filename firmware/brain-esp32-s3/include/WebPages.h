@@ -496,6 +496,27 @@ inline void handleSettings() {
           T("Enable WiFi Detection", "Ενεργοποίηση Ανίχνευσης WiFi") +
           "</strong>";
   html += "</label><br><br>";
+
+  String jamDetChecked = jammingDetectionEnabled ? "checked" : "";
+  html +=
+      "<label style='display: flex; align-items: center; cursor: pointer;'>";
+  html += "<input type='checkbox' name='jam_en' value='1' style='width: "
+          "25px; height: 25px; margin-right: 15px;' " +
+          jamDetChecked + ">";
+  html += "<strong>" +
+          T("Enable Wi-Fi Jamming Protection", "Ενεργοποίηση Προστασίας Wi-Fi Jamming") +
+          "</strong>";
+  html += "</label><br><br>";
+  html += "<hr style='border-color:#555; margin: 20px 0;'>";
+
+  html += "<h3 style='color:#2ecc71;'>" + T("Remote V2 Cloud Portal", "Απομακρυσμένο Portal V2") + "</h3>";
+  html += "<strong>" + T("Portal URL (e.g. https://your-portal.workers.dev)", "URL Portal (π.χ. https://your-portal.workers.dev)") + "</strong><br>";
+  html += "<input type='text' name='cloud_url' value='" + cloudPortalUrl + "' placeholder='https://...'><br><br>";
+  html += "<strong>" + T("Device API Key (X-Device-Key)", "Κλειδί Συσκευής (X-Device-Key)") + "</strong><br>";
+  String cloudKeyPlaceholder = (cloudDeviceKey.length() > 0)
+      ? T("Saved (Leave blank to keep current)", "Αποθηκευμένο (Αφήστε κενό)")
+      : T("Paste secv2_... key from V2 setup", "Επικολλήστε το κλειδί secv2_...");
+  html += "<input type='password' name='cloud_key' placeholder='" + cloudKeyPlaceholder + "'><br><br>";
   html += "<hr style='border-color:#555; margin: 20px 0;'>";
 
   html += "<h3 style='color:#9b59b6;'>" + T("Google Home / Sinric Pro", "Google Home / Sinric Pro") + "</h3>";
@@ -582,6 +603,9 @@ inline void handleSaveSettings() {
   bool newLaserEnabled = server.hasArg("laser_en");
   bool newSmokeEnabled = server.hasArg("smoke_en");
   bool newWifiDetectionEnabled = server.hasArg("wifi_det");
+  bool newJammingEnabled = server.hasArg("jam_en");
+  String newCloudUrl = server.arg("cloud_url");
+  String newCloudKey = server.arg("cloud_key");
   bool newAutoSch = server.hasArg("auto_sch_en");
   bool newAllDay = server.hasArg("auto_allday");
   String newArm = server.arg("auto_arm");
@@ -603,6 +627,8 @@ inline void handleSaveSettings() {
   newSinricKey.trim();
   newSinricSec.trim();
   newSinricDev.trim();
+  newCloudUrl.trim();
+  newCloudKey.trim();
 
   preferences.begin("sys_prefs", false);
   if (newWebUser.length() > 0) {
@@ -636,6 +662,12 @@ inline void handleSaveSettings() {
   preferences.putBool("laser_en", newLaserEnabled);
   preferences.putBool("smoke_en", newSmokeEnabled);
   preferences.putBool("wifi_det", newWifiDetectionEnabled);
+  preferences.putBool("jam_en", newJammingEnabled);
+  preferences.putString("cloud_url", newCloudUrl);
+  if (newCloudKey.length() > 0) {
+    preferences.putString("cloud_key", newCloudKey);
+    cloudDeviceKey = newCloudKey;
+  }
   preferences.putBool("auto_sch_en", newAutoSch);
   preferences.putBool("auto_allday", newAllDay);
   preferences.putString("auto_arm", newArm);
@@ -645,17 +677,16 @@ inline void handleSaveSettings() {
   preferences.putInt("arm_delay", newArmDelay);
   preferences.end();
 
-  // Update live state
-  telegramToken = newToken;
+  // Update live state (preserve masked secrets when left blank!)
   telegramChatID = newChatID;
   callMeBotUser = newCMBUser;
   targetSpeaker = newSpeaker;
-  sinricAppKey = newSinricKey;
-  sinricAppSecret = newSinricSec;
   sinricDeviceId = newSinricDev;
   laserEnabled = newLaserEnabled;
   smokeEnabled = newSmokeEnabled;
   wifiDetectionEnabled = newWifiDetectionEnabled;
+  jammingDetectionEnabled = newJammingEnabled;
+  cloudPortalUrl = newCloudUrl;
   autoScheduleEnabled = newAutoSch;
   autoArmAllDay = newAllDay;
   autoArmTime = newArm;

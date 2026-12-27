@@ -18,8 +18,10 @@
 #include <time.h>
 
 #include "Config.h"
+#include "CloudManager.h"
 #include "Globals.h"
 #include "IRManager.h"
+#include "JammingManager.h"
 #include "QRScanner.h"
 #include "RFIDManager.h"
 #include "SecurityManager.h"
@@ -37,6 +39,16 @@ extern void loadCards();
 bool laserEnabled = true;
 bool smokeEnabled = true;
 bool wifiDetectionEnabled = true;
+bool jammingDetectionEnabled = true;
+
+void saveSensorPrefs() {
+  preferences.begin("sys_prefs", false);
+  preferences.putBool("laser_en", laserEnabled);
+  preferences.putBool("smoke_en", smokeEnabled);
+  preferences.putBool("wifi_det", wifiDetectionEnabled);
+  preferences.putBool("jam_en", jammingDetectionEnabled);
+  preferences.end();
+}
 
 String autoArmTime = "";
 String autoDisarmTime = "";
@@ -188,13 +200,8 @@ void pollSmartBulb() {
       triggerSeinagermos("MANUAL TEST: PC Serial Trip");
     }
   }
-  if (Serial2.available() > 0) {
-    String command = Serial2.readStringUntil('\n');
-    command.trim();
-    if (command == "T" || command == "t") {
-      triggerSeinagermos("MANUAL TEST: Mouth ESP32 Button");
-    }
-  }
+  pollMouthSerial();
+  handleRadarUdp();
 }
 
 void communicationLoop(void *pvParameters) {
@@ -273,7 +280,8 @@ void setup() {
   }
 
   // 2. Hardware Setup
-  Serial2.begin(9600, SERIAL_8N1, RX2_PIN, TX2_PIN);
+  Serial2.setRxBufferSize(1024);
+  Serial2.begin(115200, SERIAL_8N1, RX2_PIN, TX2_PIN);
   pinMode(LASER_PIN, INPUT);
   pinMode(RESET_BUTTON, INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
@@ -298,6 +306,9 @@ void setup() {
   laserEnabled = preferences.getBool("laser_en", true);
   smokeEnabled = preferences.getBool("smoke_en", true);
   wifiDetectionEnabled = preferences.getBool("wifi_det", true);
+  jammingDetectionEnabled = preferences.getBool("jam_en", true);
+  cloudPortalUrl = preferences.getString("cloud_url", "");
+  cloudDeviceKey = preferences.getString("cloud_key", "");
   telegramToken = preferences.getString("bot_token", BOT_TOKEN);
   telegramChatID = preferences.getString("chat_id", CHAT_ID);
   callMeBotUser = preferences.getString("cmb_user", "");
@@ -323,9 +334,10 @@ void setup() {
   specificArmDates = preferences.getString("spec_dates", "");
   preferences.end();
 
-  delay(1000);
+  setupCloud();
+  delay(500);
   if (targetSpeaker != "") {
-    Serial2.println("N:" + targetSpeaker);
+    mouthSerialSendLine("N:" + targetSpeaker);
   }
 
   // 4. WiFi Connection
@@ -376,6 +388,7 @@ void setup() {
   }
 
   setupSecurity();
+  setupJamming();
 
   lcd.clear();
   lcd.setCursor(0, 0);

@@ -4,6 +4,7 @@
 #include <WebServer.h>
 #include <LittleFS.h>
 #include <Update.h>
+#include <freertos/semphr.h>
 
 #include "Config.h"
 
@@ -23,12 +24,32 @@ extern String webAdminPass;
 extern uint8_t pairedOutsideMac[6];
 extern bool hasPairedOutsideMac;
 extern uint32_t lastRemoteCounter;
+extern uint8_t router_mac[6];
 
 extern volatile bool pendingAlarmNotification;
 extern char alarmReason[128];
 extern bool laserEnabled;
 extern bool smokeEnabled;
 extern bool wifiDetectionEnabled;
+extern bool jammingDetectionEnabled;
+
+// --- V2 Jamming & Radar Presence Telemetry ---
+extern volatile bool jammingDetected;
+extern char jammingReason[128];
+extern volatile uint32_t deauthCount;
+extern volatile bool radarOnline;
+extern volatile unsigned long lastRadarPacketMs;
+extern volatile float gaitDisturbanceScore;
+extern int activeAPCount;
+
+// --- V2 Remote Cloud Portal & Mouth Sync ---
+extern String cloudPortalUrl;
+extern String cloudDeviceKey;
+extern volatile bool mouthBtConnected;
+extern String mouthSyncedSoundId;
+extern String mouthSyncedSoundCrc;
+extern String mouthSyncStatus;
+extern SemaphoreHandle_t mouthSerialMutex;
 
 extern String autoArmTime;
 extern String autoDisarmTime;
@@ -73,6 +94,8 @@ extern int logIndex;
 
 void resetSystemState();
 void disarmSystem();
+void stopAlarmOnly();
 void triggerSeinagermos(String reason);
 void saveCards();
 void loadCards();
+void saveSensorPrefs();

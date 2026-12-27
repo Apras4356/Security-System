@@ -1,6 +1,8 @@
 #include "SecurityManager.h"
+#include "CloudManager.h"
 #include "Config.h" // Assuming pins like LASER_PIN, BUZZER_PIN are here
 #include "Globals.h"
+#include "JammingManager.h"
 #include "TelegramManager.h" // Assuming SensingAP struct is here
 #include "GoogleHomeManager.h"
 #include <Adafruit_NeoPixel.h>
@@ -44,7 +46,8 @@ float alpha = 0.005; // Reduced from 0.05 so it doesn't adapt to walking too fas
 
 void resetSystemState() {
   Serial.println("System Armed. Waiting for trip...");
-  Serial2.println("S"); // Tell the sub-board
+  mouthSerialSendLine("S"); // Tell the sub-board
+  digitalWrite(BUZZER_PIN, LOW);
   LED_RGB.setPixelColor(0, LED_RGB.Color(0, 255, 0));
   LED_RGB.show();
   lcd.clear();
@@ -55,12 +58,14 @@ void resetSystemState() {
   if (isAlarmActive) { restoreGoogleHomeNormal(); }
   isAlarmActive = false;
   systemArmed = true;
+  requestCloudSyncNow();
 }
 
 void disarmSystem() {
   systemArmed = false;
+  digitalWrite(BUZZER_PIN, LOW);
   if (isAlarmActive) {
-    Serial2.println("S");
+    mouthSerialSendLine("S");
     isAlarmActive = false;
     restoreGoogleHomeNormal();
   }
@@ -71,6 +76,34 @@ void disarmSystem() {
   lcd.print("System Disarmed");
   lcd.setCursor(0, 1);
   lcd.print("Welcome Home");
+  requestCloudSyncNow();
+}
+
+void stopAlarmOnly() {
+  digitalWrite(BUZZER_PIN, LOW);
+  mouthSerialSendLine("S");
+  if (isAlarmActive) {
+    isAlarmActive = false;
+    restoreGoogleHomeNormal();
+  }
+  if (systemArmed) {
+    LED_RGB.setPixelColor(0, LED_RGB.Color(0, 255, 0));
+    LED_RGB.show();
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Working");
+    lcd.setCursor(0, 1);
+    lcd.print("For now...");
+  } else {
+    LED_RGB.setPixelColor(0, uint32_t(LED_RGB.Color(255, 165, 0)));
+    LED_RGB.show();
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("System Disarmed");
+    lcd.setCursor(0, 1);
+    lcd.print("Welcome Home");
+  }
+  requestCloudSyncNow();
 }
 
 void triggerSeinagermos(String reason) {
@@ -84,11 +117,12 @@ void triggerSeinagermos(String reason) {
   lcd.print("System");
   lcd.setCursor(0, 1);
   lcd.print("Triggered!");
-  Serial2.println("A"); // Tell the sub-board to blast the alarm
+  mouthSerialSendLine("A"); // Tell the sub-board to blast the alarm at full 127/127 loudness
   triggerGoogleHomeAlarm();
 
   strlcpy(alarmReason, reason.c_str(), sizeof(alarmReason));
   pendingAlarmNotification = true;
+  requestCloudSyncNow();
 
   Serial.println("Alarm active via: " + reason);
 }
@@ -267,11 +301,29 @@ void securityLoop(void *pvParameters) {
     // Send heartbeat to Mouth ESP32 every 2 seconds
     if (millis() - lastSerialHeartbeat > 2000) {
       if (systemArmed) {
-        Serial2.println("H:ARMED");
+        mouthSerialSendLine("H:ARMED");
       } else {
-        Serial2.println("H:DISARMED");
+        mouthSerialSendLine("H:DISARMED");
       }
       lastSerialHeartbeat = millis();
+    }
+
+    // Layered Wi-Fi jamming detection (deauth flood + 2.4GHz blackout)
+    loopJammingDetection();
+
+    // Jam-proof wired buzzer backup when alarm is active & BT speaker is offline or RF jammed
+    static unsigned long lastBuzzerToggleMs = 0;
+    static bool buzzerState = false;
+    if (isAlarmActive && (jammingDetected || !mouthBtConnected)) {
+      unsigned long interval = buzzerState ? 200 : 120;
+      if (millis() - lastBuzzerToggleMs >= interval) {
+        buzzerState = !buzzerState;
+        digitalWrite(BUZZER_PIN, buzzerState ? HIGH : LOW);
+        lastBuzzerToggleMs = millis();
+      }
+    } else if (buzzerState) {
+      buzzerState = false;
+      digitalWrite(BUZZER_PIN, LOW);
     }
 
     // --- GAS/SMOKE SENSOR ---

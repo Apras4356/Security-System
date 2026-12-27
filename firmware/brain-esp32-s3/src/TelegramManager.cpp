@@ -1,4 +1,6 @@
 #include "TelegramManager.h"
+#include "CloudManager.h"
+#include "JammingManager.h"
 #include <WiFiClientSecure.h>
 #include <UniversalTelegramBot.h>
 #include <WiFi.h>
@@ -82,7 +84,11 @@ void telegramLoop(void * pvParameters) {
             sendTelegramMessage("⚠️ ALARM TRIPPED: " + reason, "");
         }
 
+        // Share this TLS task with the V2 remote cloud portal sync (every 4s)
+        syncCloudTick();
+
         if (WiFi.status() == WL_CONNECTED && telegramToken != "") {
+            setJammingPromiscuousPaused(true);
             esp_wifi_set_csi(false);
             int numNewMessages = bot.getUpdates(bot.last_message_received + 1);
             
@@ -214,6 +220,7 @@ void telegramLoop(void * pvParameters) {
                 numNewMessages = bot.getUpdates(bot.last_message_received + 1);
             }
             esp_wifi_set_csi(true);
+            setJammingPromiscuousPaused(false);
         }
         vTaskDelay(1500 / portTICK_PERIOD_MS); 
     }
