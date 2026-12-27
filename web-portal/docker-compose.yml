@@ -1,0 +1,25 @@
+services:
+  security-portal:
+    build: .
+    container_name: security-system-v2
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      - NODE_ENV=production
+      - PORT=8787
+      - DATA_DIR=/data
+      - WATCHDOG_INTERVAL_SEC=15
+      # Optional: pre-seed Telegram watchdog on Raspberry Pi (can also be set in Settings UI)
+      # - TELEGRAM_BOT_TOKEN=
+      # - TELEGRAM_CHAT_ID=
+    volumes:
+      - ./data:/data
+
+  # Optional: expose your Raspberry Pi portal securely via free Cloudflare Tunnel (zero port-forwarding)
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+  #   depends_on:
+  #     - security-portal

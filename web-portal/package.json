@@ -1,0 +1,38 @@
+{
+  "name": "security-system-v2-portal",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portable Cloud & Raspberry Pi V2 web portal for the ESP32 Security & Wi-Fi CSI Radar System",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "generate:sounds": "node scripts/generate-default-sounds.mjs",
+    "dev:client": "vite",
+    "dev:server": "tsx watch src/server/node-entry.ts",
+    "build:client": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build": "npm run build:client && npm run build:server",
+    "start": "node dist/server/node-entry.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.8",
+    "hono": "^4.7.4",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250214.0",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

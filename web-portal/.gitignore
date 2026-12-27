@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.wrangler/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+*.log

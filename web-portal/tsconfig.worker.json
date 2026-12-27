@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": ["@cloudflare/workers-types"],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "src/server/worker-entry.ts",
+    "src/server/db/d1-adapter.ts",
+    "src/server/app.ts",
+    "src/server/db/adapter.ts",
+    "src/server/db/schema.ts",
+    "src/server/audio/**/*",
+    "src/server/services/**/*",
+    "src/server/routes/**/*",
+    "src/shared/**/*"
+  ]
+}

@@ -1,0 +1,20 @@
+name = "security-system-v2"
+main = "src/server/worker-entry.ts"
+compatibility_date = "2025-02-01"
+
+[assets]
+directory = "./dist/public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Create your free D1 database with:
+#   npx wrangler d1 create security-system-v2
+# Then paste the returned database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "security-system-v2"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Dead-man's-switch watchdog runs every minute (always free on Cloudflare Workers)
+[triggers]
+crons = ["* * * * *"]
