@@ -3,7 +3,7 @@
 Always-free **Cloudflare Workers + D1** remote control portal for your ESP32 Security & Wi-Fi CSI Radar System — designed to move identically to a **Raspberry Pi (Node.js 24 + built-in `node:sqlite` / Docker)** later with zero code rewrites.
 
 ## Features
-- **Bilingual PWA (EN / EL)** installable on iOS & Android
+- **Bilingual PWA (EN / EL)** installable on iOS & Android with **Nordic Paper & Ink** styling and a persistent **Light / Warm Dark Mode** toggle (`localStorage`, zero-flash load)
 - **Self-contained auth** with `admin` & `member` (family) roles, PBKDF2-SHA256 password hashing, and HTTP-only session cookies
 - **Daily monitoring & control**: Arm, Disarm, Panic Alarm, Stop Alarm, sensor toggles (Laser, Smoke MQ-2, Wi-Fi CSI, Jamming Protection), outside battery, Mouth BT status, summary CSI meter, and filterable event logs
 - **Cloud Dead-Man's Switch Watchdog**: Automatically alerts via Telegram if an **armed** Brain stops sending heartbeats (Wi-Fi jam, internet cut, or power loss)
