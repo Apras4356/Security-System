@@ -8,6 +8,8 @@
 
 #include "Globals.h"
 #include "IRManager.h"
+#include "JammingManager.h"
+#include "LocalAnalyticsPages.h"
 #include "RFIDManager.h"
 #include "SecurityManager.h"
 #include "TelegramManager.h"
@@ -54,53 +56,42 @@ inline bool requireAuth() {
 }
 
 inline String getStyles() {
-  String s = "<style>body{font-family: Arial; text-align: center; margin-top: "
-             "50px; background-color: #222; color: white;} ";
-  s += ".btn{padding: 15px 30px; font-size: 18px; margin: 10px; cursor: "
-       "pointer; border-radius: 8px; border: none; font-weight: bold; "
-       "text-decoration: none; display: inline-block;} ";
-  s += ".btn-red{background-color: #e74c3c; color: white;} "
-       ".btn-green{background-color: #2ecc71; color: white;} ";
-  s += ".btn-blue{background-color: #3498db; color: white;} "
-       ".btn-gray{background-color: #7f8c8d; color: white;} ";
-  s += ".btn-orange{background-color: #e67e22; color: white;} ";
-  s += "table {margin: 20px auto; border-collapse: collapse; width: 90%; "
-       "max-width: 600px; background-color: #333;} ";
-  s += "th, td {padding: 12px; border: 1px solid #555;} th {background-color: "
-       "#444;} ";
-  s += "input[type='text'], input[type='password'], input[type='number'] { "
-       "width: 90%; max-width: 300px; padding: 12px; margin: 10px 0; "
-       "border-radius: 6px; border: 1px solid #555; background-color: #444; "
-       "color: white; font-size: 16px; } ";
-
-  // --- CUSTOM PURPLE SLIDER CSS ---
-  s += "input[type='range'] { -webkit-appearance: none; width: 80%; max-width: "
-       "400px; background: transparent; margin: 15px 0; } ";
-  s += "input[type='range']:focus { outline: none; } ";
-  s += "input[type='range']::-webkit-slider-runnable-track { width: 100%; "
-       "height: 10px; cursor: pointer; background: #f0f0f0; border-radius: "
-       "5px; } ";
-  s += "input[type='range']::-webkit-slider-thumb { height: 24px; width: 24px; "
-       "border-radius: 50%; background: #9b59b6; cursor: pointer; "
-       "-webkit-appearance: none; margin-top: -7px; box-shadow: 0 2px 5px "
-       "rgba(0,0,0,0.5); } ";
-  s += "input[type='range']::-moz-range-track { width: 100%; height: 10px; "
-       "cursor: pointer; background: #f0f0f0; border-radius: 5px; } ";
-  s += "input[type='range']::-moz-range-thumb { height: 24px; width: 24px; "
-       "border-radius: 50%; background: #9b59b6; cursor: pointer; border: "
-       "none; box-shadow: 0 2px 5px rgba(0,0,0,0.5); } ";
-  // --------------------------------
-
-  s += ".remote-box {background-color: #2c3e50; padding: 20px 10px; "
-       "border-radius: 12px; border: 2px solid #34495e; max-width: 380px; "
-       "margin: 30px auto; box-shadow: 0 4px 8px rgba(0,0,0,0.5);} ";
-  s += ".btn-ir {width: 42%; margin: 6px; padding: 12px 0; font-size: 16px; "
-       "border-radius: 8px; font-weight: bold; cursor: pointer; border: none; "
-       "color: white;} ";
-  s += ".btn-ir:active {opacity: 0.7; transform: scale(0.95);} ";
-  s += "#learnOverlay { display:none; position:fixed; top:0; left:0; "
-       "width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; "
-       "color:#f39c12; padding-top:50%; font-size:24px; font-weight:bold; } ";
+  String s = "<style>";
+  s += ":root{--bg:#f7f6f2;--surface:#fff;--sub:#f0eee8;--bd:#e4e0d8;--bds:#d4cfc5;--ink:#161614;--muted:#5f5d57;--green:#15803d;--green-bg:#f0fdf4;--green-bd:#bbf7d0;--amber:#b45309;--amber-bg:#fffbeb;--amber-bd:#fde68a;--red:#b91c1c;--red-bg:#fef2f2;--red-bd:#fecaca;--ink-bg:#161614;--ink-fg:#fff;--sw-off:#dedad1;}";
+  s += ":root[data-theme='dark']{color-scheme:dark;--bg:#111110;--surface:#181816;--sub:#22221f;--bd:#2a2a26;--bds:#3a3a35;--ink:#f2f0ea;--muted:#a19e95;--green:#22c55e;--green-bg:rgba(34,197,94,.12);--green-bd:rgba(34,197,94,.28);--amber:#f59e0b;--amber-bg:rgba(245,158,11,.12);--amber-bd:rgba(245,158,11,.28);--red:#ef4444;--red-bg:rgba(239,68,68,.12);--red-bd:rgba(239,68,68,.3);--ink-bg:#f2f0ea;--ink-fg:#111110;--sw-off:#353530;}";
+  s += "*{box-sizing:border-box}body{margin:0;padding:14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);text-align:center;}";
+  s += ".wrap{max-width:980px;margin:0 auto;text-align:left;display:flex;flex-direction:column;gap:14px;}";
+  s += ".hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--bd);}";
+  s += ".brand strong{font-size:1.1rem;display:block}.sub{font-size:12px;color:var(--muted)}.hdr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}";
+  s += ".nav-bar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--bd);}";
+  s += ".btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:9px 15px;font-size:14px;font-weight:600;border-radius:6px;border:1px solid var(--bds);background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer;margin:3px;}";
+  s += ".btn:hover{background:var(--sub)}.btn-sm{padding:6px 10px;font-size:12px;margin:0;}";
+  s += ".btn-ink{background:var(--ink-bg);border-color:var(--ink-bg);color:var(--ink-fg)}.btn-ink:hover{opacity:.88}";
+  s += ".btn-green{background:var(--green);border-color:var(--green);color:#fff}.btn-red{background:var(--red);border-color:var(--red);color:#fff}";
+  s += ".btn-blue{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.btn-orange{background:#b45309;border-color:#b45309;color:#fff}.btn-gray{background:var(--sub);color:var(--ink)}";
+  s += ".icon-btn{padding:6px 10px;border:1px solid var(--bds);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:14px;}";
+  s += ".panel{background:var(--surface);border:1px solid var(--bd);border-radius:8px;overflow:hidden;text-align:left;}";
+  s += ".panel-hdr{padding:11px 14px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}.panel-hdr h3{margin:0;font-size:14px;}";
+  s += ".panel-pad{padding:12px 14px;}";
+  s += ".banner{border-radius:8px;border:1px solid var(--bd);padding:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;}";
+  s += ".status-armed{background:var(--green-bg);border-color:var(--green-bd)}.status-disarmed{background:var(--amber-bg);border-color:var(--amber-bd)}.status-alarm{background:var(--red-bg);border-color:var(--red-bd)}.status-offline{background:var(--sub);border-color:var(--bds)}";
+  s += ".eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.st-title{margin:4px 0 0;font-size:24px;font-weight:800}.st-desc{margin:4px 0 0;font-size:13px;color:var(--muted)}";
+  s += ".kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;}";
+  s += ".kpi{background:var(--surface);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;}.kpi-l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.kpi-v{font-size:16px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;}";
+  s += ".grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;}";
+  s += ".list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap;}.list-row:last-child{border-bottom:none}.list-row-act{background:var(--green-bg)}";
+  s += ".kv-line{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:13px;}.kv-line:last-child{border-bottom:none}";
+  s += ".sw{width:40px;height:22px;border-radius:999px;background:var(--sw-off);border:none;position:relative;cursor:pointer;padding:0;flex-shrink:0}.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.14s}.sw.on{background:var(--green)}.sw.on::after{transform:translateX(18px)}";
+  s += ".tag{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--bd);background:var(--sub);color:var(--muted)}.tag-green{background:var(--green-bg);border-color:var(--green-bd);color:var(--green)}.tag-red{background:var(--red-bg);border-color:var(--red-bd);color:var(--red)}";
+  s += ".alert{padding:9px 12px;border-radius:6px;border:1px solid var(--green-bd);background:var(--green-bg);color:var(--ink);font-size:13px;}";
+  s += ".chart-canvas{width:100%;height:auto;border:1px solid var(--bd);border-radius:6px;display:block;background:var(--bg);}";
+  s += ".tbl-wrap{overflow-x:auto}.tbl,table{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface);margin:10px auto;}th,td{padding:9px 8px;border:1px solid var(--bd);text-align:left;}th{background:var(--sub);font-size:11px;text-transform:uppercase;color:var(--muted);}";
+  s += "input[type='text'],input[type='password'],input[type='number'],input[type='time'],.input{width:100%;max-width:320px;padding:9px 10px;border-radius:6px;border:1px solid var(--bds);background:var(--surface);color:var(--ink);font-size:14px;}";
+  s += "input[type='range']{accent-color:var(--ink);}";
+  s += ".remote-box{background:var(--surface);border:1px solid var(--bd);border-radius:8px;padding:14px;text-align:center;}";
+  s += ".btn-ir{width:46%;margin:4px;padding:10px 6px;font-size:13px;border-radius:6px;font-weight:600;cursor:pointer;border:1px solid var(--bds);color:#fff;}";
+  s += "#learnOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;color:#fbbf24;padding-top:35vh;font-size:22px;font-weight:700;text-align:center;}";
+  s += ".mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.muted{color:var(--muted)}";
   s += "</style>";
   return s;
 }
@@ -114,239 +105,124 @@ inline void handleSetLang() {
 
 inline void handleRoot() {
   if (!requireAuth()) return;
-  String soundStatus = (isSirenDetected)
-                           ? T("<span style='color:red;'>YES</span>",
-                               "<span style='color:red;'>ΝΑΙ</span>")
-                           : T("<span style='color:green;'>NO</span>",
-                               "<span style='color:green;'>ΟΧΙ</span>");
-  String armedStatus =
-      (systemArmed) ? T("<span style='color:green;'>ARMED</span>",
-                        "<span style='color:green;'>ΟΠΛΙΣΜΕΝΟ</span>")
-                    : T("<span style='color:orange;'>DISARMED</span>",
-                        "<span style='color:orange;'>ΑΦΟΠΛΙΣΜΕΝΟ</span>");
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/html", "");
 
-  String battDisplay = T("Waiting for data...", "Αναμονή δεδομένων...");
-  if (remoteBatteryVoltage > 0.0) {
-    int pct = getBatteryPercentage(remoteBatteryVoltage);
-    String color = (pct > 20) ? "#2ecc71" : "#e74c3c";
-    battDisplay = "<span style='color:" + color + "; font-weight:bold;'>" +
-                  String(remoteBatteryVoltage) + "V (" + String(pct) +
-                  "%)</span>";
-  }
+  server.sendContent(
+      "<!DOCTYPE html><html><head><meta charset='UTF-8'>"
+      "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+      "<title>Security System V2 — Local Control</title>"
+      "<script>try{if(localStorage.getItem('brain_local_theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>"
+      + getStyles() + "</head><body><div class='wrap'>");
 
-  String html = "<html><head><meta charset='UTF-8'><meta name='viewport' "
-                "content='width=device-width, initial-scale=1'>";
-  html += "<link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css'>";
-  html += "<link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css'>";
-  html += "<script src='https://cdn.jsdelivr.net/npm/flatpickr'></script>";
-  html += getStyles() + "</head><body>";
+  server.sendContent(
+      "<header class='hdr'><div class='brand'><strong>" +
+      T("Security System V2 — Local", "Σύστημα Ασφαλείας V2 — Τοπικό") +
+      "</strong><span class='sub'>" + WiFi.localIP().toString() + " · " +
+      T("Full offline control & analytics", "Πλήρης offline έλεγχος & αναλυτικά") +
+      "</span></div><div class='hdr-actions'>"
+      "<button class='icon-btn' onclick='toggleTheme()' title='Theme'>◐</button>"
+      "<a class='btn btn-sm' href='/setlang'>" + T("EL", "EN") + "</a></div></header>");
 
-  html += "<div style='text-align:right; padding:10px; max-width:600px; "
-          "margin:0 auto;'>";
-  html += "<a href='/setlang' style='color:#3498db; text-decoration:none; "
-          "font-weight:bold; font-size:18px;'>" +
-          T("Ελληνικά GR", "English EN") + "</a></div>";
+  server.sendContent(
+      "<nav class='nav-bar'>"
+      "<a class='btn btn-sm btn-ink' href='/'>" + T("Dashboard", "Πίνακας") + "</a>"
+      "<a class='btn btn-sm' href='/radar'>" + T("3D CSI Radar", "3D Ραντάρ CSI") + "</a>"
+      "<a class='btn btn-sm' href='/jamming'>" + T("RF & Jamming", "RF & Jamming") + "</a>"
+      "<a class='btn btn-sm' href='/sounds'>" + T("Alarm Sounds", "Ήχοι Σειρήνας") + "</a>"
+      "<a class='btn btn-sm' href='/logs'>" + T("Logs", "Ιστορικό") + "</a>"
+      "<a class='btn btn-sm' href='/cards'>" + T("Cards", "Κάρτες") + "</a>"
+      "<a class='btn btn-sm' href='/zones'>" + T("Zones", "Ζώνες") + "</a>"
+      "<a class='btn btn-sm' href='/scanner'>" + T("QR", "QR") + "</a>"
+      "<a class='btn btn-sm' href='/settings'>" + T("Setup", "Ρυθμίσεις") + "</a>"
+      "<a class='btn btn-sm' href='/ota'>OTA</a>"
+      "<a class='btn btn-sm' href='/help'>" + T("Help", "Βοήθεια") + "</a></nav>");
 
-  html += "<h1>" + T("Security System Panel", "Πίνακας Συστήματος") + "</h1>";
-  html += "<h2>" + T("System Status: ", "Κατάσταση: ") +
-          "<span id='status-armed'>" + armedStatus + "</span></h2>";
-  html += "<h2>" + T("Alarm Blasting? ", "Χτυπάει; ") +
-          "<span id='status-siren'>" + soundStatus + "</span></h2>";
-  html += "<h2>" + T("Gate Battery: ", "Μπαταρία Πύλης: ") +
-          "<span id='status-batt'>" + battDisplay + "</span></h2>";
+  server.sendContent(
+      "<section class='banner status-disarmed' id='heroBanner'><div>"
+      "<div class='eyebrow' id='heroEye'>LOCAL STATUS</div>"
+      "<h2 class='st-title' id='heroTitle'>Loading...</h2>"
+      "<p class='st-desc' id='heroDesc'>Connecting to Brain ESP32-S3 telemetry.</p></div>"
+      "<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center'>"
+      "<input type='number' id='armTimer' value='" + String(armingDelaySeconds) + "' min='1' max='120' style='width:68px;margin:0' title='Arm delay (s)'>"
+      "<button class='btn btn-green' onclick='armSystem()'>" + T("Arm", "Όπλιση") + "</button>"
+      "<button class='btn btn-ink' onclick='toggleAlarm(\"stop\")'>" + T("Disarm", "Αφόπλιση") + "</button>"
+      "<button class='btn btn-red' onclick='toggleAlarm(\"start\")'>" + T("Panic", "Συναγερμός") + "</button>"
+      "</div></section>");
 
-  html += "<button onclick='toggleAlarm(\"start\")' class='btn btn-red'>" +
-          T("START ALARM", "ΕΝΑΡΞΗ") + "</button><br>";
+  server.sendContent(
+      "<div class='kpi-grid'>"
+      "<div class='kpi'><div class='kpi-l'>Gate Battery</div><div class='kpi-v' id='kBatt'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Mouth BT / Sync</div><div class='kpi-v' id='kMouth'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Deauth / 3s</div><div class='kpi-v' id='kDeauth'>0</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Radar Node</div><div class='kpi-v' id='kRadar'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>MQ-2 Gas ADC</div><div class='kpi-v' id='kGas'>0</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Laser Beam</div><div class='kpi-v' id='kLaser'>OK</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Wi-Fi RSSI</div><div class='kpi-v' id='kRssi'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Cloud Portal</div><div class='kpi-v' id='kCloud'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Free Heap</div><div class='kpi-v' id='kHeap'>—</div></div>"
+      "<div class='kpi'><div class='kpi-l'>Uptime</div><div class='kpi-v' id='kUp'>—</div></div>"
+      "</div>");
 
-  html += "<div style='background:#333; padding:15px; border-radius:8px; "
-          "display:inline-block; margin:10px;'>";
-  html += "<input type='number' id='armTimer' value='10' style='width:60px; "
-          "display:inline-block; margin-right:10px;'>";
-  html += "<span style='font-weight:bold; margin-right:10px;'>" +
-          T("sec", "δευτ") + "</span>";
-  html += "<button onclick='armSystem()' class='btn btn-blue' style='padding: "
-          "10px 20px; font-size:16px; margin:0;'>" +
-          T("ARM", "ΟΠΛΙΣΜΟΣ") + "</button></div><br>";
+  server.sendContent(
+      "<div class='grid-2'>"
+      "<section class='panel'><div class='panel-hdr'><h3>" + T("Sensor Toggles (Live)", "Διακόπτες Αισθητήρων") + "</h3>"
+      "<span class='muted mono' id='kCsi'>CSI: 0.00</span></div>"
+      "<div class='list-row'><span>" + T("Laser Tripwire", "Δέσμη Laser") + "</span><button id='sw_laser' class='sw' onclick='togS(\"laser\")'></button></div>"
+      "<div class='list-row'><span>" + T("Smoke / Gas (MQ-2)", "Καπνός / Αέριο") + "</span><button id='sw_smoke' class='sw' onclick='togS(\"smoke\")'></button></div>"
+      "<div class='list-row'><span>" + T("Wi-Fi CSI Radar", "Ραντάρ Wi-Fi CSI") + "</span><button id='sw_wifi' class='sw' onclick='togS(\"wifi\")'></button></div>"
+      "<div class='list-row'><span>" + T("Wi-Fi Jamming Protection", "Προστασία Jamming") + "</span><button id='sw_jamming' class='sw' onclick='togS(\"jamming\")'></button></div>"
+      "<div class='panel-pad' style='border-top:1px solid var(--bd)'>"
+      "<div style='font-size:12px;font-weight:600;color:var(--muted)'>" + T("Mic Sensitivity", "Ευαισθησία Μικροφώνου") + "</div>"
+      "<input type='range' min='10' max='250' value='" + String(webSoundSensitivity) + "' onchange='fetch(\"/set_sens?val=\"+this.value)' style='width:100%'>"
+      "<div style='margin-top:8px'><a href='/toggle_dev' class='btn btn-sm " + String(devModeActive ? "btn-red" : "btn-gray") + "'>" +
+      (devModeActive ? T("Disable Dev Mode", "Απενεργ. Dev Mode") : T("Enable Dev Mode", "Ενεργοπ. Dev Mode")) + "</a></div></div></section>");
 
-  html += "<button onclick='toggleAlarm(\"stop\")' class='btn btn-green'>" +
-          T("STOP ALARM", "ΔΙΑΚΟΠΗ") +
-          "</button><br><hr style='border-color:#444; width:80%; margin: 20px "
-          "auto;'>";
-  html += "<a href='/cards' class='btn btn-gray'>" + T("CARDS", "ΚΑΡΤΕΣ") +
-          "</a><br>";
-  html += "<a href='/zones' class='btn btn-blue'>" + T("ZONES", "ΖΩΝΕΣ") +
-          "</a><br>";
-  html += "<a href='/radar' class='btn' style='background-color:#9b59b6; "
-          "color:white;'>" +
-          T("RADAR", "ΡΑΝΤΑΡ") + "</a><br>";
-  html += "<a href='/settings' class='btn btn-orange'>" +
-          T("SETUP", "ΡΥΘΜΙΣΕΙΣ") + "</a>";
-  html +=
-      "<a href='/help' class='btn btn-gray'>" + T("HELP", "ΒΟΗΘΕΙΑ") + "</a><br>";
-  html += "<a href='/ota' class='btn btn-red'>" + T("OTA UPDATE", "ΑΝΑΒΑΘΜΙΣΗ OTA") + "</a>";
+  server.sendContent(
+      "<section class='remote-box' id='remoteBox'><h3 style='margin:0 0 10px;font-size:14px'>" +
+      T("Speaker Remote (IR)", "Τηλεχειριστήριο Ηχείου (IR)") + "</h3>"
+      "<button class='btn-ir' style='background:#b91c1c' onclick='sendIR(\"power\")'>Power</button>"
+      "<button class='btn-ir' style='background:#b45309' onclick='sendIR(\"mute\")'>Mute</button><br>"
+      "<button class='btn-ir' style='background:#1d4ed8' onclick='sendIR(\"voldown\")'>Vol -</button>"
+      "<button class='btn-ir' style='background:#1d4ed8' onclick='sendIR(\"volup\")'>Vol +</button><br>"
+      "<button class='btn-ir' style='background:#6d28d9' onclick='sendIR(\"pcin\")'>PC In</button>"
+      "<button class='btn-ir' style='background:#6d28d9' onclick='sendIR(\"btin\")'>BT In</button><br>"
+      "<button class='btn-ir' style='background:#15803d;width:94%;margin-top:6px' onclick='sendIR(\"playpause\")'>Play / Pause</button>"
+      "<div style='margin-top:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap'>"
+      "<button id='learnBtn' class='btn btn-sm btn-orange' onclick='toggleLearnMode()'>" + T("Learn IR", "Εκμάθηση IR") + "</button>"
+      "<button class='btn btn-sm btn-ink' onclick='fetch(\"/api/local_sounds/test\",{method:\"POST\"})'>" + T("Test Siren (4s)", "Δοκιμή Σειρήνας") + "</button>"
+      "</div></section></div>");
 
-  html += "<div id='learnOverlay'>📡 " +
-          T("Waiting for remote...", "Αναμονή για τηλεχειριστήριο...") +
-          "<br><span style='font-size:16px; color:#aaa;'>" +
-          T("Point remote at ESP32 and press the button",
-            "Στοχεύστε το ESP32 και πατήστε το κουμπί") +
-          "</span></div>";
-
-  // --- VIRTUAL REMOTE CONTROL UI ---
-  html += "<div class='remote-box' id='remoteBox'>";
-  html += "<h3 style='color:#ecf0f1; margin-top:0;'>🔊 " +
-          T("Speaker Remote", "Τηλεχειριστήριο Ηχείου") + "</h3>";
-
-  html += "<button class='btn-ir' style='background-color:#e74c3c;' "
-          "onclick='sendIR(\"power\")'>🔌 " +
-          T("Power", "On/Off") + "</button>";
-  html += "<button class='btn-ir' style='background-color:#f39c12;' "
-          "onclick='sendIR(\"mute\")'>🔇 " +
-          T("Mute", "Σίγαση") + "</button><br>";
-
-  html += "<button class='btn-ir' style='background-color:#3498db;' "
-          "onclick='sendIR(\"voldown\")'>🔉 " +
-          T("Vol -", "Ένταση -") + "</button>";
-  html += "<button class='btn-ir' style='background-color:#3498db;' "
-          "onclick='sendIR(\"volup\")'>🔊 " +
-          T("Vol +", "Ένταση +") + "</button><br>";
-
-  html += "<button class='btn-ir' style='background-color:#9b59b6;' "
-          "onclick='sendIR(\"pcin\")'>💻 " +
-          T("PC Input", "Είσοδος PC") + "</button>";
-  html += "<button class='btn-ir' style='background-color:#9b59b6;' "
-          "onclick='sendIR(\"btin\")'>📱 " +
-          T("BT Input", "Είσοδος BT") + "</button><br>";
-
-  html += "<button class='btn-ir' style='background-color:#2ecc71; width:88%; "
-          "margin-top:10px;' onclick='sendIR(\"playpause\")'>⏯️ " +
-          T("Play / Pause", "Αναπαραγωγή / Παύση") + "</button>";
-
-  html += "<hr style='border-color:#555; margin: 15px auto; width: 90%;'>";
-  html += "<button id='learnBtn' class='btn btn-orange' style='width:90%; "
-          "font-size:14px;' onclick='toggleLearnMode()'>🎓 " +
-          T("ENTER LEARN MODE", "ΛΕΙΤΟΥΡΓΙΑ ΕΚΜΑΘΗΣΗΣ") + "</button>";
-  html += "</div>";
-
-  // --- JAVASCRIPT ---
-  html += "<script>";
-  html += "var isGr = " + String(isGreek ? "true" : "false") + ";";
-  html += "var isLearningMode = false;";
-
-  html += "function armSystem() {";
-  html += "  var t = document.getElementById('armTimer').value;";
-  html += "  fetch('/arm_mesh?t=' + t).then(() => {";
-  html += "    setTimeout(refreshStatus, (t * 1000) + 500);";
-  html += "  });";
-  html += "}";
-
-  html += "function toggleAlarm(action) {";
-  html += "  fetch(action === 'start' ? '/alarm' : '/stop').then(() => {";
-  html += "    setTimeout(refreshStatus, 200);"; // Wait 200ms for hardware to
-                                                 // trigger, then update text
-  html += "  });";
-  html += "}";
-
-  html += "function refreshStatus() {";
-  html += "  fetch('/status_data').then(r => r.json()).then(data => {";
-  html += "    var armSpan = document.getElementById('status-armed');";
-  html += "    var sirenSpan = document.getElementById('status-siren');";
-
-  // If alarm is ringing, show red ALARM text. Otherwise, show normal
-  // Armed/Disarmed status.
-  html += "    if (data.alarmActive) {";
-  html += "      armSpan.innerHTML = isGr ? '<span style=\"color:red; "
-          "font-weight:bold;\">🔴 ΣΥΝΑΓΕΡΜΟΣ!</span>' : '<span "
-          "style=\"color:red; font-weight:bold;\">🔴 ALARM TRIGGERED!</span>';";
-  html += "    } else {";
-  html += "      armSpan.innerHTML = data.armed ? (isGr ? '<span "
-          "style=\"color:green;\">ΟΠΛΙΣΜΕΝΟ</span>' : '<span "
-          "style=\"color:green;\">ARMED</span>') : (isGr ? '<span "
-          "style=\"color:orange;\">ΑΦΟΠΛΙΣΜΕΝΟ</span>' : '<span "
-          "style=\"color:orange;\">DISARMED</span>');";
-  html += "    }";
-
-  // Update the siren text
-  html += "    sirenSpan.innerHTML = (data.siren) ? (isGr "
-          "? '<span style=\"color:red;\">ΝΑΙ</span>' : '<span "
-          "style=\"color:red;\">YES</span>') : (isGr ? '<span "
-          "style=\"color:green;\">ΟΧΙ</span>' : '<span "
-          "style=\"color:green;\">NO</span>');";
-  html += "  });";
-  html += "}";
-
-  html += "function toggleLearnMode() {";
-  html += "  isLearningMode = !isLearningMode;";
-  html += "  var btn = document.getElementById('learnBtn');";
-  html += "  var box = document.getElementById('remoteBox');";
-  html += "  if (isLearningMode) {";
-  html += "    btn.innerHTML = isGr ? '🛑 ΑΚΥΡΩΣΗ ΕΚΜΑΘΗΣΗΣ' : '🛑 CANCEL "
-          "LEARNING';";
-  html += "    btn.className = 'btn btn-red';";
-  html += "    box.style.border = '4px solid #f39c12';";
-  html += "  } else {";
-  html += "    btn.innerHTML = isGr ? '🎓 ΛΕΙΤΟΥΡΓΙΑ ΕΚΜΑΘΗΣΗΣ' : '🎓 ENTER "
-          "LEARN MODE';";
-  html += "    btn.className = 'btn btn-orange';";
-  html += "    box.style.border = '2px solid #34495e';";
-  html += "  }";
-  html += "}";
-
-  html += "function sendIR(cmd) {";
-  html += "  if (isLearningMode) {";
-  html += "    fetch('/api/learn?btn=' + cmd).then(() => {";
-  html +=
-      "      document.getElementById('learnOverlay').style.display = 'block';";
-  html += "      checkLearnStatus();";
-  html += "    });";
-  html += "  } else {";
-  html += "    fetch('/api/ir?cmd=' + cmd).catch(e => console.error(e));";
-  html += "  }";
-  html += "}";
-
-  html += "function checkLearnStatus() {";
-  html += "  var interval = setInterval(() => {";
-  html += "    fetch('/api/learn_status').then(r => r.text()).then(txt => {";
-  html += "      if (txt === 'DONE') {";
-  html += "        clearInterval(interval);";
-  html +=
-      "        document.getElementById('learnOverlay').style.display = 'none';";
-  html += "        toggleLearnMode();"; // Turn off learn mode automatically
-  html += "        alert(isGr ? 'Επιτυχία! Ο κωδικός αποθηκεύτηκε.' : "
-          "'Success! IR Code saved permanently.');";
-  html += "      }";
-  html += "    });";
-  html += "  }, 1000);"; // Check every 1 second
-  html += "}";
-
-  html += "</script>";
-
-  html += "<hr style='border-color:#444; width:80%; margin: 20px auto;'>";
-  html += "<h2>" + T("Mic Sensitivity", "Ευαισθησία Μικροφώνου") + "</h2>";
-  html += "<p style='color:#aaa; font-size:12px;'>" +
-          T("Lower = More Sensitive. Higher = Less Sensitive.",
-            "Μικρότερο = Πιο Ευαίσθητο. Μεγαλύτερο = Λιγότερο Ευαίσθητο.") +
-          "</p>";
-
-  // 10 = Triggers on talking. 100 = Triggers on claps. 250 = Triggers on
-  // screams.
-  html += "<input type='range' min='10' max='250' value='" +
-          String(webSoundSensitivity) + "' ";
-  html += "onchange='fetch(\"/set_sens?val=\" + this.value)' style='width: "
-          "80%; max-width: 400px;'>";
-  html += "<br><hr style='border-color:#444; width:80%; margin: 20px auto;'>";
-
-  if (devModeActive) {
-    html += "<a href='/toggle_dev' class='btn btn-red'>" +
-            T("DISABLE DEV MODE", "ΑΠΕΝΕΡΓ. DEV MODE") + "</a>";
-  } else {
-    html += "<a href='/toggle_dev' class='btn btn-gray'>" +
-            T("ENABLE DEV MODE", "ΕΝΕΡΓΟΠ. DEV MODE") + "</a>";
-  }
-
-  html += "</body></html>";
-
-  server.send(200, "text/html", html);
+  server.sendContent(
+      "<div id='learnOverlay'>Point IR remote at Brain ESP32-S3 and press button...</div>"
+      "<script>"
+      "let isLearningMode=false;"
+      "function toggleTheme(){const n=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;localStorage.setItem('brain_local_theme',n);}"
+      "function armSystem(){const t=document.getElementById('armTimer').value||10;fetch('/arm_mesh?t='+t).then(()=>setTimeout(refreshStatus,400));}"
+      "function toggleAlarm(a){fetch(a==='start'?'/alarm':'/stop').then(()=>setTimeout(refreshStatus,250));}"
+      "function togS(k){fetch('/api/toggle_sensor?key='+k,{method:'POST'}).then(()=>refreshStatus());}"
+      "function refreshStatus(){fetch('/status_data').then(r=>r.json()).then(d=>{"
+      "  const b=document.getElementById('heroBanner');"
+      "  b.className='banner '+(d.alarmActive||d.jammingDetected?'status-alarm':d.armed?'status-armed':'status-disarmed');"
+      "  document.getElementById('heroTitle').textContent=d.alarmActive?'ALARM TRIGGERED':d.jammingDetected?'WI-FI JAMMING':d.armed?'ARMED':'DISARMED';"
+      "  document.getElementById('heroDesc').textContent=d.alarmActive?(d.alarmReason||'Alarm active'):d.jammingDetected?(d.jammingReason||'RF anomaly'):('Siren sound: '+(d.mouthSyncedSoundId||'—')+' · Mic loud: '+(d.siren?'YES':'NO'));"
+      "  document.getElementById('kBatt').textContent=d.voltage>0?(d.battPct+'% ('+d.voltage.toFixed(2)+'V)'):'Waiting';"
+      "  document.getElementById('kMouth').textContent=(d.mouthBtConnected?'BT ON':'BT Standby')+' · '+d.mouthSyncStatus;"
+      "  document.getElementById('kDeauth').textContent=d.deauthCount;"
+      "  document.getElementById('kRadar').textContent=d.radarOnline?(d.radarHz+' Hz'):'Offline';"
+      "  document.getElementById('kGas').textContent=d.gasValue;"
+      "  document.getElementById('kLaser').textContent=d.laserTripped?'TRIPPED':'Clear';"
+      "  document.getElementById('kRssi').textContent=(d.rssi?d.rssi+' dBm':'—')+' C'+d.channel;"
+      "  document.getElementById('kCloud').textContent=d.cloudConfigured?(d.cloudConnected?'OK ('+d.cloudLastAgoSec+'s)':'Retry'):'Local only';"
+      "  document.getElementById('kHeap').textContent=Math.round(d.freeHeap/1024)+' KB';"
+      "  document.getElementById('kUp').textContent=Math.floor(d.uptimeSec/3600)+'h '+Math.floor((d.uptimeSec%3600)/60)+'m';"
+      "  document.getElementById('kCsi').textContent='CSI: '+d.csiScore.toFixed(2)+' / '+d.csiThreshold.toFixed(2);"
+      "  if(d.sensors){['laser','smoke','wifi','jamming'].forEach(k=>{const el=document.getElementById('sw_'+k);if(el)el.className='sw'+(d.sensors[k]?' on':'');});}"
+      "}).catch(()=>{});}"
+      "function toggleLearnMode(){isLearningMode=!isLearningMode;learnBtn.textContent=isLearningMode?'Cancel Learn':'Learn IR';remoteBox.style.borderColor=isLearningMode?'#f59e0b':'var(--bd)';}"
+      "function sendIR(c){if(isLearningMode){fetch('/api/learn?btn='+c).then(()=>{learnOverlay.style.display='block';const iv=setInterval(()=>fetch('/api/learn_status').then(r=>r.text()).then(t=>{if(t==='DONE'){clearInterval(iv);learnOverlay.style.display='none';toggleLearnMode();alert('IR code saved!');}}),1000);});}else{fetch('/api/ir?cmd='+c);}}"
+      "refreshStatus();setInterval(refreshStatus,2500);"
+      "</script></div></body></html>");
 }
 
 inline void handleResetWiFi() {
@@ -1295,13 +1171,43 @@ inline void handleCheckPendingUID() {
 
 inline void handleStatusData() {
   if (!requireAuth()) return;
+  float dynThr = 0.85f - ((activeAPCount - 1) * 0.08f);
+  if (dynThr < 0.55f) dynThr = 0.55f;
+  bool cloudConfigured = (cloudPortalUrl.length() >= 8 && cloudDeviceKey.length() >= 8);
+  unsigned long cloudAgo = (lastCloudSyncSuccessMs > 0) ? ((millis() - lastCloudSyncSuccessMs) / 1000) : 0;
+
   String json = "{";
   json += "\"armed\":" + String(systemArmed ? "true" : "false") + ",";
   json += "\"siren\":" + String(isSirenDetected ? "true" : "false") + ",";
   json += "\"alarmActive\":" + String(isAlarmActive ? "true" : "false") + ",";
+  json += "\"alarmReason\":\"" + String(alarmReason) + "\",";
   json += "\"voltage\":" + String(remoteBatteryVoltage) + ",";
-  json += "\"battPct\":" + String(getBatteryPercentage(remoteBatteryVoltage));
-  json += "}";
+  json += "\"battPct\":" + String(getBatteryPercentage(remoteBatteryVoltage)) + ",";
+  json += "\"jammingDetected\":" + String(jammingDetected ? "true" : "false") + ",";
+  json += "\"jammingReason\":\"" + String(jammingReason) + "\",";
+  json += "\"deauthCount\":" + String((unsigned int)deauthCount) + ",";
+  json += "\"rssi\":" + String(WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0) + ",";
+  json += "\"channel\":" + String(WiFi.channel()) + ",";
+  json += "\"radarOnline\":" + String(radarOnline ? "true" : "false") + ",";
+  json += "\"radarHz\":" + String((unsigned int)radarPacketsPerSec) + ",";
+  json += "\"csiScore\":" + String((float)gaitDisturbanceScore, 3) + ",";
+  json += "\"csiThreshold\":" + String(dynThr, 3) + ",";
+  json += "\"mouthBtConnected\":" + String(mouthBtConnected ? "true" : "false") + ",";
+  json += "\"mouthSyncedSoundId\":\"" + mouthSyncedSoundId + "\",";
+  json += "\"mouthSyncStatus\":\"" + mouthSyncStatus + "\",";
+  json += "\"cloudConfigured\":" + String(cloudConfigured ? "true" : "false") + ",";
+  json += "\"cloudConnected\":" + String(cloudLastSyncOk ? "true" : "false") + ",";
+  json += "\"cloudLastAgoSec\":" + String((unsigned int)cloudAgo) + ",";
+  json += "\"gasValue\":" + String((int)lastGasValue) + ",";
+  json += "\"laserTripped\":" + String(lastLaserState ? "true" : "false") + ",";
+  json += "\"freeHeap\":" + String((unsigned int)ESP.getFreeHeap()) + ",";
+  json += "\"uptimeSec\":" + String((unsigned int)(millis() / 1000)) + ",";
+  json += "\"sensors\":{";
+  json += "\"laser\":" + String(laserEnabled ? "true" : "false") + ",";
+  json += "\"smoke\":" + String(smokeEnabled ? "true" : "false") + ",";
+  json += "\"wifi\":" + String(wifiDetectionEnabled ? "true" : "false") + ",";
+  json += "\"jamming\":" + String(jammingDetectionEnabled ? "true" : "false");
+  json += "}}";
 
   server.send(200, "application/json", json);
 }
@@ -1898,4 +1804,17 @@ inline void setupWebHandlers() {
   server.on("/clearlogs", HTTP_GET, handleClearLogs);
   server.on("/ota", HTTP_GET, handleOTA);
   server.on("/update", HTTP_POST, handleOTAUpdate, handleOTAUpload);
+
+  // V2 Local Analytics & Offline Alarm Sound Studio
+  server.on("/jamming", HTTP_GET, handleJammingPage);
+  server.on("/sounds", HTTP_GET, handleSoundsPage);
+  server.on("/api/toggle_sensor", HTTP_POST, handleToggleSensorApi);
+  server.on("/api/rf_analytics", HTTP_GET, handleRfAnalyticsApi);
+  server.on("/api/rf_scan", HTTP_GET, handleRfScanApi);
+  server.on("/api/local_sounds", HTTP_GET, handleLocalSoundsListApi);
+  server.on("/api/local_sounds/audio", HTTP_GET, handleLocalSoundAudioApi);
+  server.on("/api/local_sounds/select", HTTP_POST, handleLocalSoundSelectApi);
+  server.on("/api/local_sounds/delete", HTTP_POST, handleLocalSoundDeleteApi);
+  server.on("/api/local_sounds/test", HTTP_POST, handleLocalSoundTestApi);
+  server.on("/api/local_sounds/upload", HTTP_POST, handleLocalSoundUploadDone, handleLocalSoundUploadChunk);
 }

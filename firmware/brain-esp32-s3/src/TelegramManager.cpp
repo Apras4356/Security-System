@@ -1,6 +1,7 @@
 #include "TelegramManager.h"
 #include "CloudManager.h"
 #include "JammingManager.h"
+#include "LocalSoundManager.h"
 #include <WiFiClientSecure.h>
 #include <UniversalTelegramBot.h>
 #include <WiFi.h>
@@ -83,6 +84,9 @@ void telegramLoop(void * pvParameters) {
             sendNotification("SECURITY ALERT: " + reason);
             sendTelegramMessage("⚠️ ALARM TRIPPED: " + reason, "");
         }
+
+        // Execute any queued local Alarm Sound Studio -> Mouth UART sync
+        processPendingLocalSoundSync();
 
         // Share this TLS task with the V2 remote cloud portal sync (every 4s)
         syncCloudTick();

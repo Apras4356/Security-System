@@ -18,15 +18,21 @@
 
 extern volatile float remoteBatteryVoltage;
 extern int getBatteryPercentage(float voltage);
-extern float BASE_THRESHOLD;
 
 String cloudPortalUrl = "";
 String cloudDeviceKey = "";
+volatile bool cloudLastSyncOk = false;
+volatile unsigned long lastCloudSyncSuccessMs = 0;
 volatile bool mouthBtConnected = false;
 String mouthSyncedSoundId = "";
 String mouthSyncedSoundCrc = "";
 String mouthSyncStatus = "pending";
 SemaphoreHandle_t mouthSerialMutex = nullptr;
+
+// Track last known cloud sound selection so local sound choices are never clobbered
+static String lastObservedCloudSoundId = "";
+static String lastObservedCloudSoundCrc = "";
+static bool localSoundOverrideActive = false;
 
 static unsigned long lastCloudSyncMs = 0;
 static volatile bool syncNowFlag = true;
@@ -36,7 +42,6 @@ static void handleMouthLine(const String &line) {
   if (line == "T" || line == "t") {
     triggerSeinagermos("MANUAL TEST: Mouth ESP32 Button");
   } else if (line.startsWith("ST:")) {
-    // ST:BT=<0|1>,ID=<soundId>,CRC=<crc32>
     int btIdx = line.indexOf("BT=");
     if (btIdx >= 0) {
       mouthBtConnected = (line.charAt(btIdx + 3) == '1');
@@ -64,6 +69,12 @@ void requestCloudSyncNow() {
   syncNowFlag = true;
 }
 
+void notifyLocalSoundSelected(const String &soundId, const String &crcHex) {
+  localSoundOverrideActive = true;
+  (void)soundId;
+  (void)crcHex;
+}
+
 void mouthSerialSendLine(const String &line) {
   if (mouthSerialMutex != nullptr && !mouthUploadActive) {
     if (xSemaphoreTake(mouthSerialMutex, pdMS_TO_TICKS(150)) == pdTRUE) {
@@ -72,23 +83,19 @@ void mouthSerialSendLine(const String &line) {
       return;
     }
   }
-  // Never block emergency alarm triggers
   if (line == "A" || line == "S") {
     Serial2.println(line);
   }
 }
 
 void pollMouthSerial() {
-  if (mouthUploadActive) return; // Upload routine exclusively owns RX while active
-  if (mouthSerialMutex == nullptr) return;
+  if (mouthUploadActive || mouthSerialMutex == nullptr) return;
   if (xSemaphoreTake(mouthSerialMutex, pdMS_TO_TICKS(10)) != pdTRUE) return;
 
   while (Serial2.available()) {
     String line = Serial2.readStringUntil('\n');
     line.trim();
-    if (line.length() > 0) {
-      handleMouthLine(line);
-    }
+    if (line.length() > 0) handleMouthLine(line);
   }
   xSemaphoreGive(mouthSerialMutex);
 }
@@ -108,6 +115,148 @@ static bool waitMouthReply(String &outLine, unsigned long timeoutMs) {
     vTaskDelay(1 / portTICK_PERIOD_MS);
   }
   return false;
+}
+
+static bool sendChunkBase64ToMouth(const uint8_t *rawChunk, size_t n) {
+  unsigned char b64Buf[420];
+  size_t outLen = 0;
+  if (mbedtls_base64_encode(b64Buf, sizeof(b64Buf) - 1, &outLen, rawChunk, n) != 0) {
+    return false;
+  }
+  b64Buf[outLen] = '\0';
+  Serial2.print("D:");
+  Serial2.println((const char *)b64Buf);
+
+  String reply;
+  return waitMouthReply(reply, 1500) && reply == "K";
+}
+
+bool pushMemoryToMouth(const String &soundId, const String &crcHex, const uint8_t *data, size_t len) {
+  if (isAlarmActive || data == nullptr || len < 16) return false;
+  if (data[0] != 'S' || data[1] != 'E' || data[2] != 'C' || data[3] != 'A') return false;
+  if (mouthSerialMutex == nullptr) return false;
+
+  mouthSyncStatus = "syncing";
+  if (xSemaphoreTake(mouthSerialMutex, pdMS_TO_TICKS(1500)) != pdTRUE) {
+    mouthSyncStatus = "error";
+    return false;
+  }
+  mouthUploadActive = true;
+  while (Serial2.available()) Serial2.read();
+
+  Serial2.printf("U:%s:%u:%s\n", soundId.c_str(), (unsigned int)len, crcHex.c_str());
+  String reply;
+  if (!waitMouthReply(reply, 2000) || reply != "OK_U") {
+    mouthUploadActive = false;
+    xSemaphoreGive(mouthSerialMutex);
+    mouthSyncStatus = "error";
+    return false;
+  }
+
+  bool ok = true;
+  size_t offset = 0;
+  while (offset < len) {
+    if (isAlarmActive) { ok = false; break; }
+    size_t n = (len - offset > 300) ? 300 : (len - offset);
+    if (!sendChunkBase64ToMouth(data + offset, n)) {
+      ok = false;
+      break;
+    }
+    offset += n;
+  }
+
+  if (ok) {
+    Serial2.println("E");
+    if (waitMouthReply(reply, 5000) && reply.startsWith("DONE:")) {
+      mouthSyncedSoundId = soundId;
+      mouthSyncedSoundCrc = crcHex;
+      mouthSyncStatus = "synced";
+      Serial.println("Mouth synced from flash: " + reply);
+    } else {
+      mouthSyncStatus = "error";
+      ok = false;
+    }
+  } else {
+    mouthSyncStatus = "error";
+  }
+
+  mouthUploadActive = false;
+  xSemaphoreGive(mouthSerialMutex);
+  return ok;
+}
+
+bool pushLittleFsFileToMouth(const String &soundId, const String &crcHex, const char *path) {
+  if (isAlarmActive || mouthSerialMutex == nullptr) return false;
+  File f = LittleFS.open(path, FILE_READ);
+  if (!f) {
+    mouthSyncStatus = "error";
+    return false;
+  }
+  uint32_t totalSize = f.size();
+  if (totalSize < 16) {
+    f.close();
+    mouthSyncStatus = "error";
+    return false;
+  }
+  uint8_t magic[4];
+  f.read(magic, 4);
+  if (magic[0] != 'S' || magic[1] != 'E' || magic[2] != 'C' || magic[3] != 'A') {
+    f.close();
+    mouthSyncStatus = "error";
+    return false;
+  }
+  f.seek(0);
+
+  mouthSyncStatus = "syncing";
+  if (xSemaphoreTake(mouthSerialMutex, pdMS_TO_TICKS(1500)) != pdTRUE) {
+    f.close();
+    mouthSyncStatus = "error";
+    return false;
+  }
+  mouthUploadActive = true;
+  while (Serial2.available()) Serial2.read();
+
+  Serial2.printf("U:%s:%u:%s\n", soundId.c_str(), (unsigned int)totalSize, crcHex.c_str());
+  String reply;
+  if (!waitMouthReply(reply, 2000) || reply != "OK_U") {
+    f.close();
+    mouthUploadActive = false;
+    xSemaphoreGive(mouthSerialMutex);
+    mouthSyncStatus = "error";
+    return false;
+  }
+
+  uint8_t rawChunk[300];
+  bool ok = true;
+  while (f.available()) {
+    if (isAlarmActive) { ok = false; break; }
+    size_t n = f.read(rawChunk, sizeof(rawChunk));
+    if (n == 0) break;
+    if (!sendChunkBase64ToMouth(rawChunk, n)) {
+      ok = false;
+      break;
+    }
+  }
+  f.close();
+
+  if (ok) {
+    Serial2.println("E");
+    if (waitMouthReply(reply, 5000) && reply.startsWith("DONE:")) {
+      mouthSyncedSoundId = soundId;
+      mouthSyncedSoundCrc = crcHex;
+      mouthSyncStatus = "synced";
+      Serial.println("Mouth synced from LittleFS: " + reply);
+    } else {
+      mouthSyncStatus = "error";
+      ok = false;
+    }
+  } else {
+    mouthSyncStatus = "error";
+  }
+
+  mouthUploadActive = false;
+  xSemaphoreGive(mouthSerialMutex);
+  return ok;
 }
 
 static bool beginHttp(HTTPClient &http, WiFiClient &plainClient, WiFiClientSecure &secureClient, const String &url) {
@@ -132,7 +281,7 @@ static bool downloadAndPushSoundToMouth(const String &baseUrl, const String &sou
   mouthSyncStatus = "syncing";
 
   String fullUrl = baseUrl + downloadPath;
-  Serial.printf("Cloud: Downloading alarm sound %s (%s)...\n", soundId.c_str(), fullUrl.c_str());
+  Serial.printf("Cloud: Downloading alarm sound %s...\n", soundId.c_str());
 
   WiFiClient plainClient;
   WiFiClientSecure secureClient;
@@ -145,7 +294,6 @@ static bool downloadAndPushSoundToMouth(const String &baseUrl, const String &sou
 
   int code = http.GET();
   if (code != 200) {
-    Serial.printf("Cloud: Sound download HTTP %d\n", code);
     http.end();
     mouthSyncStatus = "error";
     return false;
@@ -184,96 +332,11 @@ static bool downloadAndPushSoundToMouth(const String &baseUrl, const String &sou
   http.end();
 
   if (totalRead < 16 || (contentLen > 0 && totalRead != (uint32_t)contentLen)) {
-    Serial.printf("Cloud: Incomplete download (%u / %d bytes)\n", totalRead, contentLen);
     mouthSyncStatus = "error";
     return false;
   }
 
-  // Verify SECA magic before pushing over UART
-  f = LittleFS.open(CACHED_ALARM_PATH, FILE_READ);
-  if (!f) {
-    mouthSyncStatus = "error";
-    return false;
-  }
-  uint8_t magic[4];
-  f.read(magic, 4);
-  if (magic[0] != 'S' || magic[1] != 'E' || magic[2] != 'C' || magic[3] != 'A') {
-    f.close();
-    Serial.println("Cloud: Invalid SECA header in downloaded file.");
-    mouthSyncStatus = "error";
-    return false;
-  }
-  f.seek(0);
-
-  if (xSemaphoreTake(mouthSerialMutex, pdMS_TO_TICKS(1000)) != pdTRUE) {
-    f.close();
-    mouthSyncStatus = "error";
-    return false;
-  }
-  mouthUploadActive = true;
-
-  // Drain stale RX bytes
-  while (Serial2.available()) Serial2.read();
-
-  Serial2.printf("U:%s:%u:%s\n", soundId.c_str(), (unsigned int)totalRead, crcHex.c_str());
-  String reply;
-  if (!waitMouthReply(reply, 2000) || reply != "OK_U") {
-    Serial.println("Cloud: Mouth rejected U: header: " + reply);
-    f.close();
-    mouthUploadActive = false;
-    xSemaphoreGive(mouthSerialMutex);
-    mouthSyncStatus = "error";
-    return false;
-  }
-
-  uint8_t rawChunk[300];
-  unsigned char b64Buf[420];
-  bool ok = true;
-
-  while (f.available()) {
-    if (isAlarmActive) {
-      ok = false;
-      break;
-    }
-    size_t n = f.read(rawChunk, sizeof(rawChunk));
-    if (n == 0) break;
-
-    size_t outLen = 0;
-    if (mbedtls_base64_encode(b64Buf, sizeof(b64Buf) - 1, &outLen, rawChunk, n) != 0) {
-      ok = false;
-      break;
-    }
-    b64Buf[outLen] = '\0';
-
-    Serial2.print("D:");
-    Serial2.println((const char *)b64Buf);
-    if (!waitMouthReply(reply, 1500) || reply != "K") {
-      Serial.println("Cloud: Mouth chunk NAK: " + reply);
-      ok = false;
-      break;
-    }
-  }
-  f.close();
-
-  if (ok) {
-    Serial2.println("E");
-    if (waitMouthReply(reply, 5000) && reply.startsWith("DONE:")) {
-      mouthSyncedSoundId = soundId;
-      mouthSyncedSoundCrc = crcHex;
-      mouthSyncStatus = "synced";
-      Serial.println("Cloud: Mouth sound synced OK -> " + reply);
-    } else {
-      Serial.println("Cloud: Mouth finalize failed: " + reply);
-      mouthSyncStatus = "error";
-      ok = false;
-    }
-  } else {
-    mouthSyncStatus = "error";
-  }
-
-  mouthUploadActive = false;
-  xSemaphoreGive(mouthSerialMutex);
-  return ok;
+  return pushLittleFsFileToMouth(soundId, crcHex, CACHED_ALARM_PATH);
 }
 
 static void postCommandAcks(const String &baseUrl, JsonArray acks) {
@@ -294,8 +357,14 @@ static void postCommandAcks(const String &baseUrl, JsonArray acks) {
 }
 
 void syncCloudTick() {
-  if (cloudPortalUrl.length() < 8 || cloudDeviceKey.length() < 8) return;
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (cloudPortalUrl.length() < 8 || cloudDeviceKey.length() < 8) {
+    cloudLastSyncOk = false;
+    return;
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    cloudLastSyncOk = false;
+    return;
+  }
 
   unsigned long now = millis();
   if (!syncNowFlag && (now - lastCloudSyncMs < CLOUD_SYNC_INTERVAL_MS)) return;
@@ -304,7 +373,6 @@ void syncCloudTick() {
 
   String baseUrl = normalizeBaseUrl(cloudPortalUrl);
 
-  // Build heartbeat payload matching web-portal/src/shared/types.ts
   JsonDocument hb;
   hb["armed"] = (bool)systemArmed;
   hb["alarmActive"] = (bool)isAlarmActive;
@@ -342,6 +410,7 @@ void syncCloudTick() {
   WiFiClientSecure secureClient;
   HTTPClient http;
   if (!beginHttp(http, plainClient, secureClient, baseUrl + "/api/device/heartbeat")) {
+    cloudLastSyncOk = false;
     esp_wifi_set_csi(true);
     setJammingPromiscuousPaused(false);
     return;
@@ -351,7 +420,7 @@ void syncCloudTick() {
 
   int code = http.POST(payload);
   if (code != 200) {
-    Serial.printf("Cloud heartbeat HTTP %d\n", code);
+    cloudLastSyncOk = false;
     http.end();
     esp_wifi_set_csi(true);
     setJammingPromiscuousPaused(false);
@@ -361,16 +430,17 @@ void syncCloudTick() {
   String respStr = http.getString();
   http.end();
 
+  cloudLastSyncOk = true;
+  lastCloudSyncSuccessMs = millis();
+
   JsonDocument resp;
-  DeserializationError err = deserializeJson(resp, respStr);
-  if (err) {
-    Serial.println("Cloud JSON parse error: " + String(err.c_str()));
+  if (deserializeJson(resp, respStr)) {
     esp_wifi_set_csi(true);
     setJammingPromiscuousPaused(false);
     return;
   }
 
-  // Process pending remote commands
+  bool forceCloudSoundSync = false;
   JsonDocument ackDoc;
   JsonArray acks = ackDoc.to<JsonArray>();
 
@@ -398,7 +468,8 @@ void syncCloudTick() {
       } else if (type == "test_sound") {
         mouthSerialSendLine("P");
       } else if (type == "select_sound") {
-        // Sound sync happens right below using activeSound metadata
+        forceCloudSoundSync = true;
+        localSoundOverrideActive = false;
         mouthSyncStatus = "pending";
       } else {
         ok = false;
@@ -411,11 +482,9 @@ void syncCloudTick() {
     }
   }
 
-  if (acks.size() > 0) {
-    postCommandAcks(baseUrl, acks);
-  }
+  if (acks.size() > 0) postCommandAcks(baseUrl, acks);
 
-  // Check if active sound on portal differs from Mouth's currently stored sound
+  // Respect local sound choice unless user explicitly changed it on the cloud portal
   if (!isAlarmActive && resp["activeSound"].is<JsonObject>()) {
     JsonObject snd = resp["activeSound"].as<JsonObject>();
     String wantedId = snd["id"].as<String>();
@@ -423,9 +492,19 @@ void syncCloudTick() {
     wantedCrc.toLowerCase();
     String dlPath = snd["downloadUrl"].as<String>();
 
-    if (wantedId.length() > 0 && dlPath.length() > 0) {
+    bool cloudSelectionChanged =
+        (lastObservedCloudSoundId.length() > 0) &&
+        (wantedId != lastObservedCloudSoundId || wantedCrc != lastObservedCloudSoundCrc);
+
+    lastObservedCloudSoundId = wantedId;
+    lastObservedCloudSoundCrc = wantedCrc;
+
+    if (cloudSelectionChanged || forceCloudSoundSync) {
+      localSoundOverrideActive = false;
+    }
+
+    if (!localSoundOverrideActive && wantedId.length() > 0 && dlPath.length() > 0) {
       if (mouthSyncedSoundId.length() == 0) {
-        // Wait for Mouth to report its current sound ID/CRC before triggering a redundant upload
         mouthSerialSendLine("Q");
       } else if (mouthSyncedSoundId != wantedId || (wantedCrc.length() > 0 && mouthSyncedSoundCrc != wantedCrc)) {
         downloadAndPushSoundToMouth(baseUrl, wantedId, wantedCrc, dlPath);

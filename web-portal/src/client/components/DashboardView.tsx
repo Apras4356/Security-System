@@ -388,7 +388,21 @@ export function DashboardView({ lang, user, onOpenLogs, onOpenSounds }: Dashboar
 
             <div className="kv-row">
               <span className="kv-label">{t.localPortal}</span>
-              <span className="kv-value mono">{device.localIp || '—'}</span>
+              <span className="kv-value mono">
+                {device.localIp ? (
+                  <a
+                    href={`http://${device.localIp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-link mono"
+                    style={{ color: 'var(--ink)' }}
+                  >
+                    {device.localIp} ↗
+                  </a>
+                ) : (
+                  '—'
+                )}
+              </span>
             </div>
           </section>
 

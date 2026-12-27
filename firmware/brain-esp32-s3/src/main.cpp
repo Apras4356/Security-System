@@ -22,6 +22,7 @@
 #include "Globals.h"
 #include "IRManager.h"
 #include "JammingManager.h"
+#include "LocalSoundManager.h"
 #include "QRScanner.h"
 #include "RFIDManager.h"
 #include "SecurityManager.h"
@@ -389,6 +390,7 @@ void setup() {
 
   setupSecurity();
   setupJamming();
+  setupLocalSounds();
 
   lcd.clear();
   lcd.setCursor(0, 0);

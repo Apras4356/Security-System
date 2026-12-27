@@ -26,6 +26,8 @@ volatile bool systemArmed = false;
 volatile bool isAlarmActive = false;
 bool isSirenDetected = false;
 int webSoundSensitivity = 50;
+volatile int lastGasValue = 0;
+volatile bool lastLaserState = false;
 
 // Sound logic
 float audioDCOffset = 2048.0;
@@ -296,6 +298,7 @@ void securityLoop(void *pvParameters) {
 
   for (;;) {
     int sensorState = digitalRead(LASER_PIN);
+    lastLaserState = (sensorState == HIGH);
     int buttonState = digitalRead(RESET_BUTTON);
 
     // Send heartbeat to Mouth ESP32 every 2 seconds
@@ -327,8 +330,9 @@ void securityLoop(void *pvParameters) {
     }
 
     // --- GAS/SMOKE SENSOR ---
+    int gasValue = analogRead(MQ2_PIN);
+    lastGasValue = gasValue;
     if (smokeEnabled) {
-      int gasValue = analogRead(MQ2_PIN);
       if (gasValue > 2000) {
         triggerSeinagermos("FIRE/SMOKE DETECTED! (MQ-2 Sensor)");
       }

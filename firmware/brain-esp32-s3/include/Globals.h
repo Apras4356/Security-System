@@ -39,12 +39,17 @@ extern char jammingReason[128];
 extern volatile uint32_t deauthCount;
 extern volatile bool radarOnline;
 extern volatile unsigned long lastRadarPacketMs;
+extern volatile uint16_t radarPacketsPerSec;
 extern volatile float gaitDisturbanceScore;
 extern int activeAPCount;
+extern volatile int lastGasValue;
+extern volatile bool lastLaserState;
 
 // --- V2 Remote Cloud Portal & Mouth Sync ---
 extern String cloudPortalUrl;
 extern String cloudDeviceKey;
+extern volatile bool cloudLastSyncOk;
+extern volatile unsigned long lastCloudSyncSuccessMs;
 extern volatile bool mouthBtConnected;
 extern String mouthSyncedSoundId;
 extern String mouthSyncedSoundCrc;
