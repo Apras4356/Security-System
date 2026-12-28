@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Security System V2</string>
+    <string name="widget_label">Security System Control</string>
+    <string name="widget_desc">Live armed status and 1-tap Arm / Disarm control.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nordic_bg">#111110</color>
+    <color name="nordic_surface">#181816</color>
+    <color name="nordic_surface_subtle">#22221F</color>
+    <color name="nordic_border">#2A2A26</color>
+    <color name="nordic_ink">#F2F0EA</color>
+    <color name="nordic_muted">#A19E95</color>
+    <color name="nordic_green">#22C55E</color>
+    <color name="nordic_green_bg">#14281B</color>
+    <color name="nordic_amber">#F59E0B</color>
+    <color name="nordic_amber_bg">#2B2110</color>
+    <color name="nordic_red">#EF4444</color>
+    <color name="nordic_red_bg">#2D1515</color>
+    <color name="nordic_alarm_bg">#7F1D1D</color>
+    <color name="nordic_btn_ink_bg">#F2F0EA</color>
+    <color name="nordic_btn_ink_fg">#111110</color>
+</resources>

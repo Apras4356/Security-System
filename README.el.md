@@ -121,6 +121,8 @@ Security-System/
 │   ├── wrangler.toml              # Ρυθμίσεις Cloudflare Workers + D1 + Cron
 │   ├── Dockerfile                 # Εικόνα container για Raspberry Pi
 │   └── docker-compose.yml         # Docker Compose (+ προαιρετικό cloudflared)
+├── android-app/                   # Native Kotlin/Compose Android Companion App
+│   └── README.md                  # Οδηγίες κατασκευής & ρύθμισης κινητού
 ├── firmware/
 │   ├── brain-esp32-s3/            # Κεντρικός ελεγκτής, Jamming Shield & Cloud Sync (ESP32-S3)
 │   ├── outside-module/            # Εξωτερική μονάδα RFID με μπαταρία (ESP32 DevKit)

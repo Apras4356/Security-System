@@ -125,6 +125,8 @@ Security-System/
 │   ├── wrangler.toml              # Cloudflare Workers + D1 + Cron config
 │   ├── Dockerfile                 # Raspberry Pi / self-hosting container image
 │   └── docker-compose.yml         # Self-hosted compose (+ optional cloudflared)
+├── android-app/                   # Native Kotlin/Compose Android Companion App
+│   └── README.md                  # Build instructions & phone setup guide
 ├── firmware/
 │   ├── brain-esp32-s3/            # Central hub, Jamming Shield & Cloud Sync (ESP32-S3)
 │   ├── outside-module/            # RFID battery node (ESP32 DevKit)

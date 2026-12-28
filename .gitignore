@@ -28,3 +28,10 @@ Thumbs.db
 *.backup
 *.zip
 *.FCBak
+
+# Android build artifacts & local config
+android-app/.gradle/
+android-app/local.properties
+android-app/**/build/
+*.keystore
+*.jks
